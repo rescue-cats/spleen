@@ -30,7 +30,7 @@ It ships as a **3.11 MiB zero-dependency static binary** (`x86_64-unknown-linux-
 
 ## Architecture & Domain Boundaries
 
-Strict crate boundaries are documented in [docs/adrs](docs/adrs) (`ADR-0001` through `ADR-0011`) and enforced automatically by [scripts/check_boundaries.sh](scripts/check_boundaries.sh) on every CI/test build:
+Strict crate boundaries are documented in [docs/adrs](docs/adrs) (`ADR-0001` through `ADR-0012`) and enforced automatically by [scripts/check_boundaries.sh](scripts/check_boundaries.sh) on every CI/test build:
 
 ```text
 /
@@ -43,7 +43,7 @@ Strict crate boundaries are documented in [docs/adrs](docs/adrs) (`ADR-0001` thr
 │   └── server/               # Thin composition root (CLI, Tokio SO_REUSEPORT, clustered gRPC, /metrics)
 ├── benches/                  # Criterion microbenchmarks + Phase 1/2/3/4 E2E load generators
 ├── deploy/                   # 3-node cluster Compose, Kubernetes StatefulSet, Grafana dashboard
-├── docs/adrs/                # 11 accepted MADR Architecture Decision Records
+├── docs/adrs/                # 12 accepted MADR Architecture Decision Records
 ├── scripts/                  # Boundary checks, Envoy Compose gate, Valkey & cluster benchmarks
 └── tests/envoy/              # Real Envoy v1.31 proxy integration test configs
 ```

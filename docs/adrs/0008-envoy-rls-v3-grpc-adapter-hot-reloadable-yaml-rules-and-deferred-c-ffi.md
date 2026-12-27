@@ -3,7 +3,7 @@ id: ADR-0008
 title: Envoy RLS v3 gRPC Adapter, Hot-Reloadable YAML Rules, and Deferred C FFI
 status: accepted
 date: "2026-12-26"
-updated: "2026-12-26"
+updated: "2026-12-27"
 summary: Implement Envoy RLS v3 gRPC via tonic/prost with ArcSwap hot-reloaded YAML descriptor configs on the shared Tokio runtime, deferring optional C FFI to a separate future crate.
 applies_to:
   - crates/proto/**
@@ -19,6 +19,8 @@ tags:
   - yaml
   - ffi
   - phase-3
+relates_to:
+  - ADR-0012
 depends_on:
   - ADR-0001
   - ADR-0005
