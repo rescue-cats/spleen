@@ -11,7 +11,8 @@ use crate::peer_mesh::{PeerMesh, PendingPeerRpc};
 use crate::swim::SwimMembership;
 use arc_swap::ArcSwap;
 use spleen_proto::binary::{
-    BinaryResponse, CheckRequest, FLAG_FORWARDED, FLAG_PEEK, LeaseGrantRequest,
+    BinaryResponse, CheckRequest, FLAG_CONSUME, FLAG_FORWARDED, FLAG_PEEK, FLAG_REFUND,
+    LeaseGrantRequest,
 };
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -251,6 +252,20 @@ impl ClusterNode {
         self.ring.load().owner(key_hash).cloned()
     }
 
+    /// Returns `true` when this node owns `key_hash` in the active Maglev ring (or ring is empty).
+    #[inline]
+    pub fn is_local_owner(&self, key_hash: u64) -> bool {
+        let ring = self.ring.load();
+        ring.owner(key_hash)
+            .is_none_or(|owner| owner.id == self.config.node_id)
+    }
+
+    /// Returns `true` when Eventual Delta-CRDT mode is active on this cluster node.
+    #[inline]
+    pub fn is_eventual_crdt(&self) -> bool {
+        self.config.hot_key.mode == HotKeyMode::EventualCrdt && self.crdt.is_some()
+    }
+
     /// Current live SWIM members sorted by `NodeId`.
     pub fn live_members(&self) -> Vec<PeerInfo> {
         self.swim.live_members()
@@ -317,7 +332,7 @@ impl ClusterNode {
             && let Some(ref crdt) = self.crdt
         {
             self.counters.crdt_requests.fetch_add(1, Ordering::Relaxed);
-            let cost = if (flags & FLAG_PEEK) != 0 {
+            let cost = if (flags & (FLAG_PEEK | FLAG_REFUND)) != 0 {
                 0
             } else {
                 body.cost
@@ -352,9 +367,10 @@ impl ClusterNode {
         }
 
         // 4. Adaptive Hot-Key Token Leasing (default hot-key mode, ADR-0010).
-        let is_peek = (flags & FLAG_PEEK) != 0;
+        // Peeks, unconditional consumes, and refunds bypass local lease cache and route to owner.
+        let bypass_lease = (flags & (FLAG_PEEK | FLAG_CONSUME | FLAG_REFUND)) != 0;
         let lease_now_ms = self.monotonic_ms();
-        if self.config.hot_key.mode == HotKeyMode::AdaptiveLease && !is_peek && body.cost > 0 {
+        if self.config.hot_key.mode == HotKeyMode::AdaptiveLease && !bypass_lease && body.cost > 0 {
             if let LeaseConsumeOutcome::Hit {
                 remaining,
                 reset_ms,

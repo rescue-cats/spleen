@@ -1,0 +1,133 @@
+services:
+  spleen-1:
+    image: ${SPLEEN_RUNTIME_IMAGE:-spleen:phase4-runtime}
+    command:
+      - "--memory-mb"
+      - "64"
+      - "--lease-memory-mb"
+      - "16"
+      - "--listen-addr"
+      - "172.30.241.11:7379"
+      - "--grpc-addr"
+      - "0.0.0.0:50051"
+      - "--resp-addr"
+      - "0.0.0.0:6380"
+      - "--rules-config"
+      - "/etc/spleen/rules.yaml"
+      - "--metrics-addr"
+      - "0.0.0.0:9090"
+      - "--listeners"
+      - "2"
+      - "--node-id"
+      - "node-1"
+      - "--gossip-addr"
+      - "172.30.241.11:7946"
+      - "--peer-addr"
+      - "172.30.241.11:7379"
+      - "--seeds"
+      - "172.30.241.11:7946,172.30.241.12:7946,172.30.241.13:7946"
+      - "--hot-key-mode"
+      - "adaptive-lease"
+      - "--degradation-mode"
+      - "local-fallback"
+    volumes:
+      - ../tests/envoy/rules.yaml:/etc/spleen/rules.yaml:ro
+    ports:
+      - "7379:7379"
+      - "50051:50051"
+      - "6380:6380"
+      - "9091:9090"
+    networks:
+      spleen-cluster:
+        ipv4_address: 172.30.241.11
+
+  spleen-2:
+    image: ${SPLEEN_RUNTIME_IMAGE:-spleen:phase4-runtime}
+    command:
+      - "--memory-mb"
+      - "64"
+      - "--lease-memory-mb"
+      - "16"
+      - "--listen-addr"
+      - "172.30.241.12:7379"
+      - "--grpc-addr"
+      - "0.0.0.0:50051"
+      - "--resp-addr"
+      - "0.0.0.0:6380"
+      - "--rules-config"
+      - "/etc/spleen/rules.yaml"
+      - "--metrics-addr"
+      - "0.0.0.0:9090"
+      - "--listeners"
+      - "2"
+      - "--node-id"
+      - "node-2"
+      - "--gossip-addr"
+      - "172.30.241.12:7946"
+      - "--peer-addr"
+      - "172.30.241.12:7379"
+      - "--seeds"
+      - "172.30.241.11:7946,172.30.241.12:7946,172.30.241.13:7946"
+      - "--hot-key-mode"
+      - "adaptive-lease"
+      - "--degradation-mode"
+      - "local-fallback"
+    volumes:
+      - ../tests/envoy/rules.yaml:/etc/spleen/rules.yaml:ro
+    ports:
+      - "7380:7379"
+      - "50052:50051"
+      - "6381:6380"
+      - "9092:9090"
+    networks:
+      spleen-cluster:
+        ipv4_address: 172.30.241.12
+
+  spleen-3:
+    image: ${SPLEEN_RUNTIME_IMAGE:-spleen:phase4-runtime}
+    command:
+      - "--memory-mb"
+      - "64"
+      - "--lease-memory-mb"
+      - "16"
+      - "--listen-addr"
+      - "172.30.241.13:7379"
+      - "--grpc-addr"
+      - "0.0.0.0:50051"
+      - "--resp-addr"
+      - "0.0.0.0:6380"
+      - "--rules-config"
+      - "/etc/spleen/rules.yaml"
+      - "--metrics-addr"
+      - "0.0.0.0:9090"
+      - "--listeners"
+      - "2"
+      - "--node-id"
+      - "node-3"
+      - "--gossip-addr"
+      - "172.30.241.13:7946"
+      - "--peer-addr"
+      - "172.30.241.13:7379"
+      - "--seeds"
+      - "172.30.241.11:7946,172.30.241.12:7946,172.30.241.13:7946"
+      - "--hot-key-mode"
+      - "adaptive-lease"
+      - "--degradation-mode"
+      - "local-fallback"
+    volumes:
+      - ../tests/envoy/rules.yaml:/etc/spleen/rules.yaml:ro
+    ports:
+      - "7381:7379"
+      - "50053:50051"
+      - "6382:6380"
+      - "9093:9090"
+    networks:
+      spleen-cluster:
+        ipv4_address: 172.30.241.13
+
+networks:
+  spleen-cluster:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.241.0/24

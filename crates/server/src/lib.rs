@@ -209,12 +209,13 @@ fn start_server_with_prebound(
         None
     };
 
-    // 4. Optional Envoy RLS v3 gRPC listener + hot-reloadable YAML watcher (ADR-0008).
+    // 4. Optional Envoy RLS v3 gRPC listener + hot-reloadable YAML watcher (ADR-0008, ADR-0011).
     let grpc_addr = if let Some(addr) = config.grpc_addr {
         Some(spawn_grpc_listener(
             addr,
             Arc::clone(&engine),
             Arc::clone(&rules),
+            cluster.clone(),
             Arc::clone(&metrics),
             shutdown_rx.clone(),
             &mut tasks,
@@ -266,6 +267,7 @@ fn spawn_grpc_listener(
     addr: SocketAddr,
     engine: Arc<Engine<MonotonicClock>>,
     rules: Arc<ArcSwap<RuleSet>>,
+    cluster: Option<Arc<ClusterNode>>,
     metrics: Arc<Metrics>,
     mut shutdown_rx: watch::Receiver<bool>,
     tasks: &mut Vec<JoinHandle<()>>,
@@ -274,7 +276,7 @@ fn spawn_grpc_listener(
     let bound = listener.local_addr()?;
     let incoming = TcpIncoming::from_listener(listener, true, None)
         .map_err(|e| io::Error::other(e.to_string()))?;
-    let svc = EnvoyRlsService::new(engine, rules, metrics);
+    let svc = EnvoyRlsService::with_cluster(engine, rules, cluster, metrics);
 
     tasks.push(tokio::spawn(async move {
         let _ = tonic::transport::Server::builder()

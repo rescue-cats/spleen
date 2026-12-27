@@ -111,6 +111,12 @@ pub const FLAG_PEEK: u8 = 1 << 1;
 /// Request flag: request was already forwarded 1 hop by a cluster peer (enforces 1-hop budget, ADR-0009).
 pub const FLAG_FORWARDED: u8 = 1 << 2;
 
+/// Request flag: unconditionally consume tokens regardless of limit (Envoy `QuotaMode::CONSUME`, ADR-0011).
+pub const FLAG_CONSUME: u8 = 1 << 3;
+
+/// Request flag: lock-free compensating refund or negative-hits credit (ADR-0011).
+pub const FLAG_REFUND: u8 = 1 << 4;
+
 /// Response flag bit indicating an error condition rather than a normal rate-limit denial.
 pub const RESP_FLAG_ERROR: u8 = 1 << 0;
 

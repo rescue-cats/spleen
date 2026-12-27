@@ -11,6 +11,11 @@
 use spleen_cluster::{ClusterConfig, DegradationMode, FaultInjector, HotKeyConfig, HotKeyMode};
 use spleen_engine::hash_key;
 use spleen_proto::binary::{self, BinaryResponse, CheckRequest, FLAG_SLIDING_WINDOW, RESPONSE_LEN};
+use spleen_proto::envoy::{
+    QuotaMode, RateLimitDescriptor, RateLimitRequest, RateLimitServiceClient, ResponseCode,
+    rate_limit_descriptor::Entry,
+};
+use spleen_proto::rules::RuleSet;
 use spleen_server::config::ServerConfig;
 use spleen_server::{RunningServer, start_clustered_server};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -496,6 +501,205 @@ async fn e2e_eventual_delta_crdt_udp_replication() {
     assert!(!r2.allowed, "node-2 must enforce merged CRDT global limit");
     assert!(!r3.allowed, "node-3 must enforce merged CRDT global limit");
     assert!(n1.cluster.as_ref().unwrap().stats().crdt_requests >= 6);
+
+    n3.shutdown().await;
+    n2.shutdown().await;
+    n1.shutdown().await;
+}
+
+/// Spawns a clustered node with Envoy RLS v3 gRPC enabled and preloaded `rules`.
+async fn spawn_grpc_cluster_node(
+    node_id: &str,
+    seeds: Vec<SocketAddr>,
+    rules: &RuleSet,
+) -> RunningServer {
+    let srv_cfg = ServerConfig {
+        memory_mb: 2,
+        shards: Some(2),
+        listen_addr: ephemeral_localhost(),
+        grpc_addr: Some(ephemeral_localhost()),
+        metrics_addr: None,
+        ..ServerConfig::default()
+    };
+    let mut cluster_cfg = ClusterConfig::new(node_id, ephemeral_localhost(), ephemeral_localhost());
+    cluster_cfg.seeds = seeds;
+    cluster_cfg.probe_interval_ms = 100;
+    cluster_cfg.probe_timeout_ms = 160;
+    cluster_cfg.suspect_timeout_ms = 800;
+    cluster_cfg.batch_flush_us = 150;
+    cluster_cfg.hot_key = HotKeyConfig {
+        mode: HotKeyMode::Disabled,
+        ..HotKeyConfig::default()
+    };
+    let srv = start_clustered_server(&srv_cfg, cluster_cfg, Arc::new(FaultInjector::new()))
+        .await
+        .expect("start clustered grpc node");
+    srv.rules.store(Arc::new(rules.clone()));
+    srv
+}
+
+#[tokio::test]
+#[allow(clippy::too_many_lines)]
+async fn e2e_clustered_envoy_rls_v3_forwarding_rollback_and_modes() {
+    let yaml = r"
+domain: cluster_api
+descriptors:
+  - key: route_limit
+    value: public_api
+    rate_limit:
+      name: public_api_global
+      unit: minute
+      requests_per_unit: 3
+      burst: 3
+      algorithm: gcra
+  - key: api_key
+    rate_limit:
+      name: per_api_key
+      unit: minute
+      requests_per_unit: 2
+      burst: 2
+      algorithm: sliding_window
+";
+    let rules = RuleSet::from_yaml_str(yaml).unwrap();
+
+    let n1 = spawn_grpc_cluster_node("node-1", vec![], &rules).await;
+    let seed = n1.cluster.as_ref().unwrap().gossip_addr();
+    let n2 = spawn_grpc_cluster_node("node-2", vec![seed], &rules).await;
+    let n3 = spawn_grpc_cluster_node("node-3", vec![seed], &rules).await;
+
+    wait_ring_size(&[&n1, &n2, &n3], 3, Duration::from_secs(4)).await;
+
+    let connect_grpc = |addr: SocketAddr| async move {
+        let ch = tonic::transport::Endpoint::from_shared(format!("http://{addr}"))
+            .unwrap()
+            .connect()
+            .await
+            .unwrap();
+        RateLimitServiceClient::new(ch)
+    };
+    let mut g1 = connect_grpc(n1.grpc_addr.unwrap()).await;
+    let mut g2 = connect_grpc(n2.grpc_addr.unwrap()).await;
+    let mut g3 = connect_grpc(n3.grpc_addr.unwrap()).await;
+
+    let make_req = |api_key: &str, mode: QuotaMode, neg: bool| RateLimitRequest {
+        domain: "cluster_api".to_string(),
+        descriptors: vec![
+            RateLimitDescriptor {
+                entries: vec![Entry {
+                    key: "route_limit".to_string(),
+                    value: "public_api".to_string(),
+                }],
+                limit: None,
+                hits_addend: None,
+                is_negative_hits: false,
+            },
+            RateLimitDescriptor {
+                entries: vec![Entry {
+                    key: "api_key".to_string(),
+                    value: api_key.to_string(),
+                }],
+                limit: None,
+                hits_addend: None,
+                is_negative_hits: neg,
+            },
+        ],
+        hits_addend: 1,
+        quota_mode: mode as i32,
+    };
+
+    // 1. Cross-node strict quota enforcement: send req 1 to node-1, req 2 to node-2, req 3 to node-3.
+    let r1 = g1
+        .should_rate_limit(make_req("key-alpha", QuotaMode::CheckAndConsume, false))
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(r1.overall_code, ResponseCode::Ok as i32);
+
+    let r2 = g2
+        .should_rate_limit(make_req("key-alpha", QuotaMode::CheckAndConsume, false))
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(r2.overall_code, ResponseCode::Ok as i32);
+
+    // Req 3 on node-3 must be denied because key-alpha (limit 2) is exhausted cluster-wide,
+    // AND Pass 1 pre-check must NOT charge `public_api` (which still has 1/3 remaining)!
+    let r3 = g3
+        .should_rate_limit(make_req("key-alpha", QuotaMode::CheckAndConsume, false))
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(r3.overall_code, ResponseCode::OverLimit as i32);
+
+    // 2. Distributed rollback / zero-mutation proof: `key-beta` on node-1 must STILL succeed (public_api 3/3).
+    let r4 = g1
+        .should_rate_limit(make_req("key-beta", QuotaMode::CheckAndConsume, false))
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(
+        r4.overall_code,
+        ResponseCode::Ok as i32,
+        "public_api must not have been charged when key-alpha denied"
+    );
+
+    // 3. `QuotaMode::Check` (peek) on node-2 observes OverLimit (public_api exhausted 3/3) without mutating.
+    let r5 = g2
+        .should_rate_limit(make_req("key-gamma", QuotaMode::Check, false))
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(r5.overall_code, ResponseCode::OverLimit as i32);
+
+    // 4. `is_negative_hits` refund on node-3 refunds 1 token on key-alpha across the cluster,
+    // so a single-descriptor `api_key=key-alpha` Check on node-1 observes remaining >= 1!
+    let refund_req = RateLimitRequest {
+        domain: "cluster_api".to_string(),
+        descriptors: vec![RateLimitDescriptor {
+            entries: vec![Entry {
+                key: "api_key".to_string(),
+                value: "key-alpha".to_string(),
+            }],
+            limit: None,
+            hits_addend: None,
+            is_negative_hits: true,
+        }],
+        hits_addend: 1,
+        quota_mode: QuotaMode::CheckAndConsume as i32,
+    };
+    let ref_resp = g3.should_rate_limit(refund_req).await.unwrap().into_inner();
+    assert_eq!(ref_resp.overall_code, ResponseCode::Ok as i32);
+
+    let check_alpha = RateLimitRequest {
+        domain: "cluster_api".to_string(),
+        descriptors: vec![RateLimitDescriptor {
+            entries: vec![Entry {
+                key: "api_key".to_string(),
+                value: "key-alpha".to_string(),
+            }],
+            limit: None,
+            hits_addend: None,
+            is_negative_hits: false,
+        }],
+        hits_addend: 1,
+        quota_mode: QuotaMode::Check as i32,
+    };
+    let peek_after_refund = g1
+        .should_rate_limit(check_alpha)
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(peek_after_refund.overall_code, ResponseCode::Ok as i32);
+    assert!(peek_after_refund.statuses[0].limit_remaining >= 1);
+
+    // Confirm peer forwarding occurred across the 3-node cluster.
+    let total_forwarded = n1.cluster.as_ref().unwrap().stats().forwarded_requests
+        + n2.cluster.as_ref().unwrap().stats().forwarded_requests
+        + n3.cluster.as_ref().unwrap().stats().forwarded_requests;
+    assert!(
+        total_forwarded > 0,
+        "expected clustered Envoy RLS v3 requests to forward across peers"
+    );
 
     n3.shutdown().await;
     n2.shutdown().await;

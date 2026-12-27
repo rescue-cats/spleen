@@ -1,0 +1,240 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "id": 1,
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom" }
+      },
+      "targets": [
+        {
+          "expr": "sum by (protocol, result) (rate(spleen_requests_total[1m]))",
+          "legendFormat": "{{protocol}} / {{result}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Request Rate by Protocol & Decision",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "µs"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "id": 2,
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom" }
+      },
+      "targets": [
+        {
+          "expr": "spleen_request_duration_microseconds_quantile{quantile=\"0.5\"}",
+          "legendFormat": "{{instance}} p50",
+          "refId": "A"
+        },
+        {
+          "expr": "spleen_request_duration_microseconds_quantile{quantile=\"0.99\"}",
+          "legendFormat": "{{instance}} p99",
+          "refId": "B"
+        },
+        {
+          "expr": "spleen_request_duration_microseconds_quantile{quantile=\"0.999\"}",
+          "legendFormat": "{{instance}} p99.9",
+          "refId": "C"
+        }
+      ],
+      "title": "Request Latency Quantiles (p50 / p99 / p99.9)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 8 },
+      "id": 3,
+      "targets": [
+        {
+          "expr": "spleen_cluster_members",
+          "legendFormat": "{{instance}} live members",
+          "refId": "A"
+        },
+        {
+          "expr": "spleen_cluster_ring_epoch",
+          "legendFormat": "{{instance}} ring epoch",
+          "refId": "B"
+        }
+      ],
+      "title": "SWIM Cluster Membership & Maglev Ring Epoch",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 8 },
+      "id": 4,
+      "targets": [
+        {
+          "expr": "sum(rate(spleen_cluster_lease_hits_total[1m]))",
+          "legendFormat": "Adaptive lease local hits/s",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(spleen_cluster_forwarded_total[1m]))",
+          "legendFormat": "1-hop TCP forwarded/s",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(rate(spleen_cluster_lease_grants_total[1m]))",
+          "legendFormat": "Lease grants fetched/s",
+          "refId": "C"
+        },
+        {
+          "expr": "sum(rate(spleen_cluster_crdt_requests_total[1m]))",
+          "legendFormat": "Delta-CRDT local checks/s",
+          "refId": "D"
+        }
+      ],
+      "title": "Cluster Routing & Hot-Key Acceleration",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 8 },
+      "id": 5,
+      "targets": [
+        {
+          "expr": "sum by (mode) (rate(spleen_cluster_degraded_total[1m]))",
+          "legendFormat": "degraded ({{mode}})",
+          "refId": "A"
+        }
+      ],
+      "title": "Partition Degradation Fallbacks",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 15 },
+      "id": 6,
+      "targets": [
+        {
+          "expr": "spleen_slab_bytes",
+          "legendFormat": "{{instance}} primary slab",
+          "refId": "A"
+        },
+        {
+          "expr": "spleen_lease_bytes",
+          "legendFormat": "{{instance}} lease slab",
+          "refId": "B"
+        }
+      ],
+      "title": "Fixed Pre-Allocated Slab Memory",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 15 },
+      "id": 7,
+      "targets": [
+        {
+          "expr": "sum(rate(spleen_slot_evictions_total[1m]))",
+          "legendFormat": "slab evictions/s",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(spleen_lease_reclaims_total[1m]))",
+          "legendFormat": "semaphore lease reclaims/s",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(increase(spleen_rules_reloads_total[5m]))",
+          "legendFormat": "YAML rule reloads (5m)",
+          "refId": "C"
+        }
+      ],
+      "title": "Evictions, Lease Reclaims & Rule Reloads",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "tags": ["spleen", "rate-limiter", "envoy", "prometheus"],
+  "templating": {
+    "list": [
+      {
+        "name": "DS_PROMETHEUS",
+        "query": "prometheus",
+        "type": "datasource"
+      }
+    ]
+  },
+  "time": { "from": "now-15m", "to": "now" },
+  "title": "Spleen Distributed Rate Limiter",
+  "uid": "spleen-overview",
+  "version": 1
+}

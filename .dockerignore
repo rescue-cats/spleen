@@ -2,6 +2,7 @@
 .gitignore
 .github
 .agents
+deploy
 docs
 README.md
 target

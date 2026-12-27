@@ -11,9 +11,10 @@ use spleen_engine::{
 use spleen_proto::binary::{
     self, AcquireRequest, BinaryRequest, BinaryResponse, CheckRequest, ERR_CODE_ALGO_MISMATCH,
     ERR_CODE_BUNDLE_TOO_LARGE, ERR_CODE_INVALID_PARAMS, ERR_CODE_LEASE_TABLE_FULL,
-    ERR_CODE_LEASES_DISABLED, FLAG_PEEK, FLAG_SLIDING_WINDOW, LeaseGrantRequest, LeaseResponse,
-    MultiCheckSlice, RESP_FLAG_ALREADY_FINALIZED, RESP_FLAG_EXPIRED, RESP_FLAG_NOT_FOUND,
-    ReleaseRequest, ReserveRequest, SettleRequest, pack_error_flags,
+    ERR_CODE_LEASES_DISABLED, FLAG_CONSUME, FLAG_PEEK, FLAG_REFUND, FLAG_SLIDING_WINDOW,
+    LeaseGrantRequest, LeaseResponse, MultiCheckSlice, RESP_FLAG_ALREADY_FINALIZED,
+    RESP_FLAG_EXPIRED, RESP_FLAG_NOT_FOUND, ReleaseRequest, ReserveRequest, SettleRequest,
+    pack_error_flags,
 };
 use spleen_proto::resp::{self, RespCommand};
 use std::io;
@@ -958,10 +959,18 @@ fn eval_check(
 ) -> BinaryResponse {
     let is_sw = (flags & FLAG_SLIDING_WINDOW) != 0;
     let is_peek = (flags & FLAG_PEEK) != 0;
+    let is_consume = (flags & FLAG_CONSUME) != 0;
+    let is_refund = (flags & FLAG_REFUND) != 0;
 
     let result = if is_sw {
         SlidingWindowParams::new(limit, period_ms, cost).and_then(|params| {
-            if is_peek {
+            if is_refund {
+                let _ = engine.refund_sliding_window(key_hash, params)?;
+                let peek_p = SlidingWindowParams::new(limit, period_ms, 0)?;
+                engine.peek_sliding_window(key_hash, peek_p)
+            } else if is_consume {
+                engine.consume_sliding_window_at(key_hash, params, current_ms)
+            } else if is_peek {
                 engine.peek_sliding_window(key_hash, params)
             } else {
                 engine.check_sliding_window_at(key_hash, params, current_ms)
@@ -969,7 +978,13 @@ fn eval_check(
         })
     } else {
         GcraParams::new(limit, period_ms, burst, cost).and_then(|params| {
-            if is_peek {
+            if is_refund {
+                let _ = engine.refund_gcra(key_hash, params)?;
+                let peek_p = GcraParams::new(limit, period_ms, burst, 0)?;
+                engine.peek_gcra(key_hash, peek_p)
+            } else if is_consume {
+                engine.consume_gcra_at(key_hash, params, now_ns)
+            } else if is_peek {
                 engine.peek_gcra(key_hash, params)
             } else {
                 engine.check_gcra_at(key_hash, params, now_ns)

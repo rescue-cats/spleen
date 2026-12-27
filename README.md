@@ -30,7 +30,7 @@ It ships as a **3.11 MiB zero-dependency static binary** (`x86_64-unknown-linux-
 
 ## Architecture & Domain Boundaries
 
-Strict crate boundaries are documented in [docs/adrs](docs/adrs) (`ADR-0001` through `ADR-0010`) and enforced automatically by [scripts/check_boundaries.sh](scripts/check_boundaries.sh) on every CI/test build:
+Strict crate boundaries are documented in [docs/adrs](docs/adrs) (`ADR-0001` through `ADR-0011`) and enforced automatically by [scripts/check_boundaries.sh](scripts/check_boundaries.sh) on every CI/test build:
 
 ```text
 /
@@ -40,9 +40,10 @@ Strict crate boundaries are documented in [docs/adrs](docs/adrs) (`ADR-0001` thr
 │   ├── engine/               # Pure storage & lock-free algorithms (zero net/wire/cluster/serde deps)
 │   ├── proto/                # Compact binary protocol, RESP CL.THROTTLE, Envoy RLS v3 & YAML rules
 │   ├── cluster/              # SWIM gossip, Maglev ring, PeerMesh, Token Leasing, Delta-CRDTs
-│   └── server/               # Thin composition root (CLI, Tokio SO_REUSEPORT, gRPC, /metrics)
+│   └── server/               # Thin composition root (CLI, Tokio SO_REUSEPORT, clustered gRPC, /metrics)
 ├── benches/                  # Criterion microbenchmarks + Phase 1/2/3/4 E2E load generators
-├── docs/adrs/                # 10 accepted MADR Architecture Decision Records
+├── deploy/                   # 3-node cluster Compose, Kubernetes StatefulSet, Grafana dashboard
+├── docs/adrs/                # 11 accepted MADR Architecture Decision Records
 ├── scripts/                  # Boundary checks, Envoy Compose gate, Valkey & cluster benchmarks
 └── tests/envoy/              # Real Envoy v1.31 proxy integration test configs
 ```
@@ -139,11 +140,20 @@ docker run --rm -p 7379:7379 -p 6380:6380 -p 50051:50051 -p 9090:9090 \
   --listeners 4
 ```
 
-### Run Verification Gates & Benchmarks
+### Run Verification Gates, Deployments & Benchmarks
 
 ```bash
 # Real Envoy v1.31 proxy RLS v3 integration test
 bash scripts/test_phase3_envoy.sh
+
+# 3-node local SWIM + Maglev cluster demo (binary, clustered Envoy gRPC, RESP, /metrics)
+docker compose -f deploy/docker-compose.cluster.yml up -d
+
+# Kubernetes 3-node StatefulSet + headless DNS SRV service + ConfigMap
+kubectl apply -f deploy/k8s/spleen-cluster.yaml
+
+# Grafana dashboard JSON for Prometheus /metrics
+# Import deploy/grafana/spleen-dashboard.json in Grafana
 
 # Phase 1 gates + Criterion microbenchmarks (engine + cluster)
 docker run --rm spleen:phase4-bench
