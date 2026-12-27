@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+package envoy.config.core.v3;
+
+// Header name/value pair matching Envoy's `envoy.config.core.v3.HeaderValue`.
+message HeaderValue {
+  string key = 1;
+  string value = 2;
+  bytes raw_value = 3;
+}

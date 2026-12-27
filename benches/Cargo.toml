@@ -1,0 +1,31 @@
+[package]
+name = "spleen-benches"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+arc-swap.workspace = true
+spleen-cluster.workspace = true
+spleen-engine.workspace = true
+spleen-proto.workspace = true
+tokio.workspace = true
+tonic = { workspace = true, features = ["transport"] }
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "engine_bench"
+path = "engine_bench.rs"
+harness = false
+
+[[bench]]
+name = "cluster_bench"
+path = "cluster_bench.rs"
+harness = false
+
+[lints]
+workspace = true

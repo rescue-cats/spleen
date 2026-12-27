@@ -1,0 +1,31 @@
+services:
+  spleen:
+    image: ${SPLEEN_RUNTIME_IMAGE:-spleen:phase4-runtime}
+    command:
+      - "--memory-mb"
+      - "16"
+      - "--lease-memory-mb"
+      - "4"
+      - "--listen-addr"
+      - "0.0.0.0:7379"
+      - "--grpc-addr"
+      - "0.0.0.0:50051"
+      - "--rules-config"
+      - "/etc/spleen/rules.yaml"
+      - "--metrics-addr"
+      - "0.0.0.0:9090"
+    volumes:
+      - ./tests/envoy/rules.yaml:/etc/spleen/rules.yaml:ro
+    ports:
+      - "19090:9090"
+
+  envoy:
+    image: envoyproxy/envoy:v1.31-latest
+    command: ["-c", "/etc/envoy/envoy.yaml", "--log-level", "warn"]
+    volumes:
+      - ./tests/envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
+    depends_on:
+      - spleen
+    ports:
+      - "18080:10000"
+      - "19901:9901"

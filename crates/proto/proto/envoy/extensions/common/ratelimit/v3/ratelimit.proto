@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package envoy.extensions.common.ratelimit.v3;
+
+import "google/protobuf/wrappers.proto";
+
+// Identifies the unit of time for rate limit overrides.
+enum RateLimitUnit {
+  UNKNOWN = 0;
+  SECOND = 1;
+  MINUTE = 2;
+  HOUR = 3;
+  DAY = 4;
+  MONTH = 5;
+  YEAR = 6;
+  WEEK = 7;
+}
+
+// Hierarchical key/value descriptor matching `envoy.extensions.common.ratelimit.v3.RateLimitDescriptor`.
+message RateLimitDescriptor {
+  message Entry {
+    string key = 1;
+    string value = 2;
+  }
+
+  message RateLimitOverride {
+    uint32 requests_per_unit = 1;
+    RateLimitUnit unit = 2;
+  }
+
+  repeated Entry entries = 1;
+  RateLimitOverride limit = 2;
+  google.protobuf.UInt64Value hits_addend = 3;
+  bool is_negative_hits = 4;
+}

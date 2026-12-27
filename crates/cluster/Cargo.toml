@@ -1,0 +1,15 @@
+[package]
+name = "spleen-cluster"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+spleen-proto.workspace = true
+tokio.workspace = true
+arc-swap.workspace = true
+xxhash-rust.workspace = true
+
+[lints]
+workspace = true

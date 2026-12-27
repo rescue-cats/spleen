@@ -1,0 +1,25 @@
+[project]
+name = "spleen"
+adr_dir = "docs/adrs"
+
+[naming]
+id_prefix = "ADR"
+id_padding = 4
+filename_pattern = "{number}-{slug}.md"
+
+[lint]
+strict_frontmatter = true
+require_madr_sections_for = ["accepted", "superseded"]
+
+[hooks]
+always_lint_all = false
+post_tool_feedback = true
+session_start_max_chars = 1500
+reminder_interval_calls = 15
+
+[embeddings]
+enabled = false
+# provider = "openai-compatible"
+# base_url = "http://127.0.0.1:11434/v1"
+# model = "nomic-embed-text"
+# api_key_env = "ADRUST_EMBED_API_KEY"

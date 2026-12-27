@@ -1,0 +1,17 @@
+domain: bench_api
+descriptors:
+  - key: route_limit
+    value: public_api
+    rate_limit:
+      name: public_api_global
+      unit: minute
+      requests_per_unit: 100000000
+      burst: 100000000
+      algorithm: gcra
+  - key: api_key
+    rate_limit:
+      name: per_api_key
+      unit: minute
+      requests_per_unit: 10000000
+      burst: 10000000
+      algorithm: sliding_window

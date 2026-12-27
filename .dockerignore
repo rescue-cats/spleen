@@ -1,0 +1,13 @@
+.git
+.gitignore
+.github
+.agents
+docs
+README.md
+target
+**/*.rs.bk
+*.profraw
+.env
+.env.*
+*.pem
+*.key

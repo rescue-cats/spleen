@@ -1,0 +1,23 @@
+[package]
+name = "spleen-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "spleen"
+path = "src/main.rs"
+
+[dependencies]
+spleen-engine.workspace = true
+spleen-proto.workspace = true
+spleen-cluster.workspace = true
+tokio.workspace = true
+socket2.workspace = true
+tonic = { workspace = true, features = ["transport"] }
+prost-types.workspace = true
+arc-swap.workspace = true
+
+[lints]
+workspace = true

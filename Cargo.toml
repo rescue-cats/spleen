@@ -1,0 +1,61 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/engine",
+    "crates/proto",
+    "crates/cluster",
+    "crates/server",
+    "benches",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+spleen-engine = { path = "crates/engine" }
+spleen-proto = { path = "crates/proto" }
+spleen-cluster = { path = "crates/cluster" }
+portable-atomic = { version = "1.11", default-features = false, features = ["require-cas"] }
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+tokio = { version = "1.44", features = ["rt-multi-thread", "net", "io-util", "time", "signal", "macros", "sync"] }
+socket2 = { version = "0.5", features = ["all"] }
+prost = "0.13"
+prost-types = "0.13"
+tonic = { version = "0.12", default-features = false, features = ["codegen", "prost"] }
+tonic-build = { version = "0.12", default-features = false, features = ["prost"] }
+serde = { version = "1", features = ["derive"] }
+serde_yaml = "0.9"
+arc-swap = "1.7"
+loom = "0.7"
+criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
+
+[workspace.lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(loom)'] }
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.bench]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+debug = false

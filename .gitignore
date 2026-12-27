@@ -1,0 +1,8 @@
+/target
+/.agents
+**/*.rs.bk
+*.pdb
+*.profraw
+.DS_Store
+.env
+.env.*
